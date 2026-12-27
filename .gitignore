@@ -1,0 +1,12 @@
+# 构建结果和本机状态
+.DS_Store
+*.app/
+*.dSYM/
+*.zip
+.build/
+DerivedData/
+__pycache__/
+*.pyc
+.env
+.swiftpm/
+*.xcuserstate
