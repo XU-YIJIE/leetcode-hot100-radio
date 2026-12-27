@@ -217,6 +217,19 @@ struct LibraryView: View {
             finder.padding(.horizontal,18)
             switcher.padding(.horizontal,18).padding(.top,13).padding(.bottom,10)
             questionList
+            if !model.quiz.history.review.isEmpty {
+                Button { isFinding=false; model.startChallenge(review:true) } label: {
+                    HStack(spacing:8) {
+                        Image(systemName:"arrow.counterclockwise.circle.fill").font(.cn(16))
+                        Text("挑战复习").font(.cn(13,.semibold))
+                        Spacer()
+                        Text("待练 \(model.quiz.history.review.count) 题").font(.cn(12))
+                        Image(systemName:"chevron.right").font(.cn(10,.bold))
+                    }.foregroundStyle(Color.blueInk).padding(.horizontal,11).frame(height:36)
+                    .background(Color(0xE6EAFF),in:RoundedRectangle(cornerRadius:9))
+                }.buttonStyle(TouchStyle()).padding(.horizontal,14).padding(.vertical,7)
+                .help("从答错或没选的题目中抽取最多五题")
+            }
             Rectangle().fill(Color.rule).frame(height:1)
             progress
         }

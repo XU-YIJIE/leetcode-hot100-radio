@@ -97,10 +97,12 @@ enum Stage: String, Codable {
     case prompt, thinking, answer, finished
 }
 
-@MainActor @Observable final class Station: NSObject, AVAudioPlayerDelegate {
+@MainActor @Observable final class Station: NSObject {
     let questions: [Question]
     let ids: [Int]
     let directory: URL
+    let quiz: Quiz
+    private var resumeRadio = false
     private let store: UserDefaults?
     private let saveKey = "热题电台.播放记录.一"
     private(set) var record: ListeningRecord
@@ -113,7 +115,7 @@ enum Stage: String, Codable {
     var alert: String?
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var deadline: TimeInterval = 0
-    @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var player: VoiceTrack?
     @ObservationIgnored private var lastSave = 0.0
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private let quiet: Bool
@@ -128,6 +130,8 @@ enum Stage: String, Codable {
     var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     init(questions: [Question], directory: URL, defaults: UserDefaults? = .standard, muted: Bool = false) {
+        self.quiz = Quiz(questions:questions,folder:directory.deletingLastPathComponent().appendingPathComponent("挑战"),
+                         defaults:defaults,muted:muted)
         self.questions = questions
         self.directory = directory
         self.index = Dictionary(uniqueKeysWithValues: questions.map { ($0.id, $0) })
@@ -183,12 +187,11 @@ enum Stage: String, Codable {
             remaining = max(0,deadline-now)
             if remaining <= 0 { jumpToAnswer() }
         } else if let audio = player {
-            position = (stage == .answer ? item.promptTime : 0) + min(audio.currentTime,audio.duration)
+            position = (stage == .answer ? item.promptTime : 0) + min(audio.currentTime,item.clips[stage == .answer ? 1 : 0].seconds)
         }
         if now - lastSave > 5, store != nil { persist() }
     }
     private func detach() {
-        player?.delegate = nil
         player?.stop()
         player = nil
         isPlaying = false
@@ -205,15 +208,11 @@ enum Stage: String, Codable {
         if playing {
             do {
                 let url = directory.appendingPathComponent("\(item.id)-\(part).m4a")
-                let audio = try AVAudioPlayer(contentsOf: url)
-                audio.delegate = self
-                audio.enableRate = true
-                audio.rate = Float(rate)
-                if quiet { audio.volume = 0 }
-                audio.prepareToPlay()
-                if offset > 0 { audio.currentTime = offset }
+                let audio = try VoiceTrack(url:url,muted:quiet,rate:rate,offset:offset) { [weak self] track,ok in
+                    self?.finish(track,ok:ok)
+                }
                 player = audio
-                guard audio.play() else { throw CocoaError(.fileReadUnknown) }
+                audio.play()
                 isPlaying = true
                 ticking(true)
             } catch { failed() }
@@ -242,7 +241,7 @@ enum Stage: String, Codable {
         } else if hasEnded {
             replay()
         } else if let p = player {
-            guard p.play() else { failed(); return }
+            p.play()
             isPlaying = true
             ticking(true)
         } else {
@@ -301,13 +300,7 @@ enum Stage: String, Codable {
         if isThinking && remaining <= 0 { startClip(1,at:0,playing:isPlaying) }
         persist()
     }
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor [weak self] in self?.finish(player, ok: flag) }
-    }
-    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        Task { @MainActor [weak self] in self?.finish(player, ok: false) }
-    }
-    private func finish(_ audio: AVAudioPlayer, ok: Bool) {
+    private func finish(_ audio: VoiceTrack, ok: Bool) {
         guard player === audio, isPlaying else { return }
         guard ok else { failed(); return }
         detach()
@@ -332,5 +325,26 @@ enum Stage: String, Codable {
         }
         persist()
     }
-    func close() { persist(); detach() }
+    func startChallenge(review:Bool = false) {
+        guard !quiz.active else {return}
+        guard quiz.ready else {
+            alert = "挑战题库不完整，仍然可以使用普通电台。"
+            return
+        }
+        let retry = review ? Array(quiz.history.review.shuffled().prefix(5)) : nil
+        if let retry, retry.isEmpty {return}
+        resumeRadio = isPlaying
+        if resumeRadio {playPause()}
+        quiz.begin(rate:rate,retry:retry)
+    }
+    func leaveChallenge(listenTo id:Int? = nil) {
+        guard quiz.active else {return}
+        quiz.stop()
+        if let id {
+            select(id,play:false)
+            jumpToAnswer()
+        } else if resumeRadio && !isPlaying {playPause()}
+        resumeRadio=false
+    }
+    func close() {quiz.stop(); persist(); detach()}
 }

@@ -1,6 +1,23 @@
 import SwiftUI
 import AppKit
 
+/// 读取正在播报的那一段语音的波形，停顿时收回电波。
+private struct PlayingRadio: View {
+    let model: Station
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var signal: CGFloat {
+        guard !reduce, model.isPlaying, !model.isThinking else {return 0}
+        let answer = model.stage == .answer
+        let clip = model.item.clips[answer ? 1:0]
+        let elapsed = max(0,model.position - (answer ? model.item.promptTime:0))
+        let step = min(clip.wave.count-1,Int(elapsed/clip.seconds*Double(clip.wave.count)))
+        return CGFloat(clip.wave[step])/100
+    }
+    var body: some View {
+        RadioArt(signal:signal)
+    }
+}
+
 struct QuestionCover: View {
     let model: Station
     let inset: CGFloat
@@ -55,11 +72,18 @@ struct QuestionCover: View {
                             tag("arrow.up.right","力扣原题")
                         }.help("在浏览器中查看力扣中文原题")
                     }
+                    Button { model.startChallenge() } label: {
+                        HStack(spacing:5) {
+                            Image(systemName:"bolt.fill").foregroundStyle(Color(0xFFDC6D)).font(.cn(14,.bold))
+                            Text("五题挑战").font(.cn(13,.semibold))
+                        }.padding(.horizontal,13).frame(height:32)
+                            .foregroundStyle(.white).background(Color.blueInk,in:Capsule())
+                    }.help("随机五题，听选项后按一或二抢答")
                 }.buttonStyle(TouchStyle(radius:16))
             }
             .padding(.leading,inset).padding(.top,8)
             .frame(maxWidth:.infinity,alignment:.leading)
-            RadioArt().frame(width:compact ? 196 : 304)
+            PlayingRadio(model:model).frame(width:compact ? 196 : 304)
                 .padding(.trailing,compact ? 4 : max(13,inset - 40)).padding(.top,12)
         }
         .frame(height:compact ? 186 : 228)
@@ -201,23 +225,27 @@ struct Studio: View {
         GeometryReader { size in
             let small = size.size.width < 1000 || size.size.height < 714
             let margin:CGFloat = small ? 28 : max((size.size.width - 278 - 850)/2, min(55,(size.size.width - 280) * 0.056))
-            HStack(spacing:0) {
-                LibraryView(model:model)
-                    .frame(width:size.size.width < 1000 ? 246 : 278)
-                VStack(spacing:0) {
-                    QuestionCover(model:model,inset:margin,compact:small)
-                    TranscriptView(model:model,inset:margin,compact:small)
-                    Transport(model:model,inset:margin,compact:small)
-                }
-                .background(.white)
-                .overlay(alignment:.center) {
-                    if let error = model.alert {
-                        HStack {
-                            Image(systemName:"exclamationmark.circle")
-                            Text(error).fixedSize(horizontal:false,vertical:true)
-                            Button("关闭") {model.alert=nil}
-                        }.padding().background(.regularMaterial,in:RoundedRectangle(cornerRadius:12))
-                            .padding(.horizontal,36)
+            if model.quiz.active {
+                ChallengeView(station:model,size:size.size)
+            } else {
+                HStack(spacing:0) {
+                    LibraryView(model:model)
+                        .frame(width:size.size.width < 1000 ? 246 : 278)
+                    VStack(spacing:0) {
+                        QuestionCover(model:model,inset:margin,compact:small)
+                        TranscriptView(model:model,inset:margin,compact:small)
+                        Transport(model:model,inset:margin,compact:small)
+                    }
+                    .background(.white)
+                    .overlay(alignment:.center) {
+                        if let error = model.alert {
+                            HStack {
+                                Image(systemName:"exclamationmark.circle")
+                                Text(error).fixedSize(horizontal:false,vertical:true)
+                                Button("关闭") {model.alert=nil}
+                            }.padding().background(.regularMaterial,in:RoundedRectangle(cornerRadius:12))
+                                .padding(.horizontal,36)
+                        }
                     }
                 }
             }
