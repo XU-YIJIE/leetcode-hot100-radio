@@ -73,9 +73,23 @@ public final class RadioChecks extends Instrumentation {
             PlayerPage page=new PlayerPage(a,w-rail,h,split);
             page.update(true);
             a.v.put(row,page.page,w-rail,h);
+            if(name.startsWith("code"))page.code.toggle.callOnClick();
             capture(row,a.v.dp(w),a.v.dp(h));
+            if(name.startsWith("code")){
+                for(TextView text:new TextView[]{page.code.toggle,page.code.copy})
+                    check(text.getLayout().getEllipsisCount(0)==0,"代码按钮 "+name);
+                checkCodeLayout(page.code);
+            }
         });
         transmit(name);
+    }
+    private void checkCodeLayout(CodeSection code){
+        android.text.Layout layout=code.source.getLayout();
+        check(code.source.getHeight()>0 && layout!=null,"代码高度");
+        for(int i=0;i<layout.getLineCount();i++){
+            check(layout.getEllipsisCount(i)==0 && layout.getLineRight(i)<=layout.getWidth()+1,
+                "代码显示不全 "+i);
+        }
     }
     private void inspectLabels(int w,int h){
         ui(()->{
@@ -98,7 +112,8 @@ public final class RadioChecks extends Instrumentation {
                 }
             }
             s.current=restore;
-            result("title check "+w+" dp, 100 questions "+(issues.length()==0?"OK":"clipping "+issues));
+            check(issues.length()==0,"标题截断 "+issues);
+            result("title check "+w+" dp, 155 questions OK");
         });
     }
     private void verifyAudio() throws Exception {
@@ -112,7 +127,7 @@ public final class RadioChecks extends Instrumentation {
                 total+=length;
             }finally{m.release();}
         }
-        result("200 tracks verified "+total+"ms");
+        result("310 tracks verified "+total+"ms");
     }
     private void setQuestion(int id){
         s.current=id; s.stage=PROMPT; s.position=0; s.remaining=0; s.revealed=false; r.revision++;
@@ -132,8 +147,8 @@ public final class RadioChecks extends Instrumentation {
                 r=a.radio;
                 r.muted=true;
                 s=a.state;
-                check(s.book.ids.size()==100 && s.mode==RANDOM && s.gap==5 && !r.playing,"初始状态");
-                check(a.library.list.getCount()==100,"题库");
+                check(s.book.ids.size()==155 && s.scope==MIXED && s.mode==RANDOM && s.gap==5 && !r.playing,"初始状态");
+                check(a.library.list.getCount()==155,"题库");
                 if(a.player.controls.wave.getWidth()>0){
                     Views.Wave wave=a.player.controls.wave;
                     long now=SystemClock.uptimeMillis();
@@ -156,7 +171,23 @@ public final class RadioChecks extends Instrumentation {
             });
             shot("answer");
             ui(()->{
+                CodeSection code=a.player.code;
+                check(code.view.getVisibility()==View.VISIBLE && code.view.getHeight()>0 && !code.isOpen(),"解法默认收起代码");
+                code.toggle.callOnClick();
+                check(!r.playing && code.isOpen() && code.copy.getVisibility()==View.VISIBLE,"展开不启动播放");
+                check(code.source.getText().toString().contains("def trap(self, height)"),"接雨水代码");
+                check(code.clip().getItemAt(0).getText().equals(s.q().python),"复制原始源码");
+            });
+            shot("code");
+            ui(()->{
+                CodeSection code=a.player.code;
+                checkCodeLayout(code);
+                code.toggle.callOnClick();
+                check(!code.isOpen(),"收起代码");
+                code.toggle.callOnClick();
+                check(code.isOpen(),"再次展开");
                 setQuestion(34);
+                check(!code.isOpen() && code.view.getVisibility()==View.GONE && code.source.length()==0,"切题隐藏代码");
                 a.closeLibrary();
             });
             shot("long");
@@ -176,7 +207,50 @@ public final class RadioChecks extends Instrumentation {
                 a.library.locate();
             });
             shot("library");
-            ui(()->{a.closeLibrary();setQuestion(42);});
+            ui(()->{
+                Library lib=a.library;
+                lib.selectScope(FIRST);
+                check(s.scope==FIRST && s.current==34 && !r.playing,"保留两份题单都有的题");
+                check(lib.list.getCount()==100 && lib.list.getItemIdAtPosition(0)==1
+                    && lib.list.getItemIdAtPosition(99)==100,"前一百按题号排列");
+                lib.search.setText("整数反转");
+                check(lib.list.getCount()==1 && lib.list.getItemIdAtPosition(0)==7,"新题检索");
+                lib.selectScope(HOT);
+                check(lib.list.getCount()==0 && s.current==34,"热题中排除新增题");
+                lib.search.setText("");
+                check(lib.list.getCount()==100,"热题数量");
+                lib.selectScope(FIRST);
+                lib.tabs[1].callOnClick();
+                check(lib.list.getCount()==1 && lib.list.getItemIdAtPosition(0)==42,"题单叠加收藏");
+                lib.tabs[0].callOnClick();
+                setQuestion(7);
+            });
+            shot("firstbank");
+            ui(()->{
+                check(a.library.scope.getLayout().getEllipsisCount(0)==0,"题单切换按钮");
+                s.completed.add(7);
+                s.completed.add(128);
+                r.update();
+                check(a.library.progress.getMax()==100 && a.library.progress.getProgress()==1,"前100进度");
+                a.library.selectScope(MIXED);
+                check(a.library.progress.getMax()==155 && a.library.progress.getProgress()==2,"混合进度");
+                a.library.selectScope(FIRST);
+                s.completed.clear();
+                r.update();
+            });
+            ui(()->{a.closeLibrary();r.reveal();});
+            shot("newanswer");
+            ui(()->a.player.code.toggle.callOnClick());
+            shot("newcode");
+            ui(()->{
+                check(a.player.code.source.getText().toString().contains("def reverse(self, x)"),"新增题代码");
+                r.setScope(HOT);
+                check(s.book.hot.contains(s.current) && !s.revealed && !r.playing,"切换至不含当前题的题单");
+                Listening restored=new Listening(s.book,a.getSharedPreferences("radio",0));
+                check(restored.scope==HOT && restored.current==s.current && restored.favorites.contains(42),"题单设置恢复");
+                r.setScope(MIXED);
+                setQuestion(42);
+            });
             modelScreen("wide",710,730,true);
             modelScreen("narrow",320,655,false);
             modelScreen("landscape",796,312,false);
@@ -186,6 +260,9 @@ public final class RadioChecks extends Instrumentation {
             modelScreen("tablet",1136,755,true);
             ui(()->{setQuestion(4);r.reveal();});
             modelScreen("inner",672,662,true);
+            modelScreen("codewide",846,700,true);
+            ui(()->{setQuestion(146);r.reveal();});
+            modelScreen("codesmall",320,655,false);
             ui(()->{setQuestion(42);});
             inspectLabels(320,655);
             inspectLabels(360,775);
@@ -205,8 +282,21 @@ public final class RadioChecks extends Instrumentation {
             inspectLabels(360,760);
             ui(()->setQuestion(1143));
             modelScreen("tags",360,760,false);
+            ui(r::reveal);
+            modelScreen("codelarge",360,760,false);
             ui(()->{a.v=original;setQuestion(42);r.setSpeed(100);r.setGap(5);});
             result("title, library, filters, favorite, solution, foldable layouts OK");
+            ui(()->{
+                CodeSection code=new CodeSection(a.v,()->{});
+                for(Catalog.Question q:s.book.items.values()){
+                    code.bind(q,true);
+                    code.toggle.callOnClick();
+                    check(code.source.getText().toString().equals(q.python)
+                        && code.clip().getItemAt(0).getText().equals(q.python)
+                        && q.python.contains("class "),"代码与复制内容 "+q.id);
+                }
+            });
+            result("155 Python examples, disclosure, clipboard text, switch OK");
             if(!"views".equals(options.getString("only"))){
                 playback();
                 verifyAudio();
@@ -224,14 +314,37 @@ public final class RadioChecks extends Instrumentation {
     private void playback(){
         ui(()->{
             Listening sim=new Listening(s.book,a.getSharedPreferences("simulation",0));
-            for(int cycle=0;cycle<10;cycle++){
-                HashSet<Integer> picked=new HashSet<>();
-                for(int i=0;i<100;i++){
-                    if(cycle>0 || i>0){int last=sim.current;sim.next();check(last!=sim.current,"跨轮重复");}
-                    picked.add(sim.current);
+            for(int scope:new int[]{MIXED,HOT,FIRST}){
+                sim.changeScope(scope);
+                sim.changeMode(RANDOM);
+                int size=scope==MIXED?155:100;
+                for(int cycle=0;cycle<10;cycle++){
+                    HashSet<Integer> picked=new HashSet<>();
+                    for(int i=0;i<size;i++){
+                        if(cycle>0 || i>0){
+                            int last=sim.current;
+                            sim.next();
+                            check(last!=sim.current,"跨轮重复");
+                        }
+                        picked.add(sim.current);
+                    }
+                    check(picked.size()==size && picked.containsAll(sim.pool()),"题单随机范围或重复");
                 }
-                check(picked.size()==100,"轮内重复");
+                sim.changeMode(ORDERED);
+                sim.pick(sim.pool().get(0));
+                for(int id:sim.pool()){
+                    check(id==sim.current,"顺序范围");
+                    sim.next();
+                }
+                check(sim.current==1,"顺序回到开头");
             }
+            android.content.SharedPreferences old=a.getSharedPreferences("legacy",0);
+            old.edit().putString("record","{\"id\":42,\"position\":500,\"completed\":[1,7],"
+                +"\"favorites\":[42],\"pending\":[49,128]}").commit();
+            Listening migrated=new Listening(s.book,old);
+            check(migrated.scope==MIXED && migrated.current==42 && migrated.position==500
+                && migrated.favorites.contains(42) && migrated.pending.contains(7)
+                && migrated.pending.contains(128) && migrated.pending.size()==57,"保留旧进度，混入增补题");
             r.select(1,false);
         });
         waitMs(850);
@@ -288,12 +401,26 @@ public final class RadioChecks extends Instrumentation {
         waitMs(950);
         ui(()->{
             check(!r.playing && s.stage==FINISHED,"单题停止");
-            r.setMode(ORDERED);r.next();check(s.current==49,"顺序");
+            r.setMode(ORDERED);r.next();check(s.current==2,"顺序");
             r.setMode(LOOP);r.answer();r.seek(s.q().length-500);
         });
         waitMs(1000);
         ui(()->{
-            check(s.current==49 && s.stage==PROMPT && r.playing,"循环");
+            check(s.current==2 && s.stage==PROMPT && r.playing,"循环");
+            r.setScope(FIRST);
+            r.setMode(ORDERED);
+            r.select(99,true);
+            r.seek(s.q().length-450);
+        });
+        waitMs(1050);
+        ui(()->{
+            check(s.current==100 && r.playing && s.position>0,"新增题顺序连播");
+            r.next();
+            check(s.current==1 && r.playing,"前一百首尾相接");
+            r.setScope(HOT);
+            r.next();
+            check(s.current==49,"热题原有顺序");
+            r.setScope(MIXED);
             r.setMode(RANDOM);
             for(int i=0;i<10;i++)r.next();
             r.answer();
@@ -303,6 +430,6 @@ public final class RadioChecks extends Instrumentation {
             check(s.stage==ANSWER && r.playing && s.position>s.q().boundary,"快速切换");
             r.pause();
         });
-        result("shuffle 1000, seek, pause, speed, restore, thinking, background answer, auto-next, history, repeat OK");
+        result("mixed/hot/first 3550 picks, migration, seek, pause, speed, restore, thinking, background answer, auto-next, history, repeat OK");
     }
 }

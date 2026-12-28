@@ -14,6 +14,7 @@ final class PlayerPage {
     final LinearLayout page,body,solutionHead;
     final ScrollView scroll;
     final Controls controls;
+    final CodeSection code;
     TextView number,topic,level,title,favorite,prompt,example,hint,solution,cost,expand,jump,
         promptHead,answerHead,browse,again;
     private int previousId=-1,previousRevision=-1,previousStage=-1,seconds=-1;
@@ -113,6 +114,8 @@ final class PlayerPage {
         cost.setCompoundDrawables(v.icon(R.drawable.chart,BLUE,18),null,null,null);
         cost.setCompoundDrawablePadding(v.dp(8));
         v.fill(body,cost);
+        code=new CodeSection(v,()->scroll.scrollTo(0,body.getTop()+cost.getBottom()));
+        v.fill(body,code.view);
         controls=new Controls(a,width,height);
         v.fill(page,controls.view);
     }
@@ -224,6 +227,7 @@ final class PlayerPage {
     }
     private void scrollToSection(boolean showAnswer) {
         scroll.post(()->{
+            if(code.isOpen())return;
             int desired=0;
             if(showAnswer && !compact) {
                 int header=body.getTop()+solutionHead.getTop()-v.dp(10);
@@ -267,10 +271,11 @@ final class PlayerPage {
         hint.setVisibility(!state.revealed || thinking?View.VISIBLE:View.GONE);
         solution.setVisibility(state.revealed?View.VISIBLE:View.GONE);
         cost.setVisibility(state.revealed?View.VISIBLE:View.GONE);
-        if(previousId!=q.id || expanded!=state.revealed || previousRevision!=radio.revision
-                || (previousStage!=state.stage && state.stage==ANSWER))
+        boolean changed=previousId!=q.id || expanded!=state.revealed || previousRevision!=radio.revision;
+        if(changed)code.bind(q,state.revealed);
+        if(changed || (!code.isOpen() && previousStage!=state.stage && state.stage==ANSWER))
             scrollToSection(state.revealed);
-        else if(previousStage!=THINKING && thinking)
+        else if(!code.isOpen() && previousStage!=THINKING && thinking)
             scroll.post(()->scroll.smoothScrollTo(0,body.getBottom()));
         expanded=state.revealed;
         previousId=q.id;

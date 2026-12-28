@@ -10,9 +10,11 @@ final class Listening {
     static final String[] MODES={"随机连播","顺序连播","单题循环","单题播放"};
     static final int[] GAPS={0,3,5,10,15,30,60};
     static final int[] SPEEDS={75,100,115,125,150,175,200};
+    static final int MIXED=0, HOT=1, FIRST=2;
+    static final String[] SCOPES={"混合题单","热题 100","前 100 题"};
     final Catalog book;
     final SharedPreferences prefs;
-    int current, mode, stage, position, remaining;
+    int current, mode, stage, position, remaining, scope;
     int gap=5, speed=100;
     boolean revealed;
     final List<Integer> pending=new ArrayList<>(), past=new ArrayList<>(), future=new ArrayList<>();
@@ -29,11 +31,20 @@ final class Listening {
         mode=clamp(r.optInt("mode",RANDOM),0,ONCE);
         gap=valid(GAPS,r.optInt("gap",5),5);
         speed=valid(SPEEDS,r.optInt("speed",100),100);
+        scope=clamp(r.optInt("scope",MIXED),MIXED,FIRST);
         current=r.optInt("id",0);
-        if (book.items.containsKey(current)) {
+        if (pool().contains(current)) {
             readList(r,"pending",pending);
             readList(r,"past",past);
             readList(r,"future",future);
+            past.retainAll(pool());
+            future.retainAll(pool());
+            pending.retainAll(pool());
+            // 旧版只记录了热题的剩余队列。保留已听进度，把新增题加入本轮。
+            if(!r.has("scope")){
+                for(int id:book.first)if(!book.hot.contains(id))pending.add(id);
+                Collections.shuffle(pending);
+            }
             stage=clamp(r.optInt("stage",PROMPT),PROMPT,FINISHED);
             position=r.optInt("position",0);
             switch(stage) {
@@ -48,7 +59,7 @@ final class Listening {
             }
             revealed=stage>=ANSWER;
         } else {
-            current=book.ids.get(new Random().nextInt(book.ids.size()));
+            current=initialQuestion();
             resetBag();
         }
     }
@@ -67,7 +78,7 @@ final class Listening {
     }
     void save() {
         try {
-            JSONObject r=new JSONObject().put("id",current).put("mode",mode).put("gap",gap)
+            JSONObject r=new JSONObject().put("id",current).put("scope",scope).put("mode",mode).put("gap",gap)
                 .put("speed",speed).put("stage",stage).put("position",position).put("remaining",remaining)
                 .put("completed",new JSONArray(completed)).put("favorites",new JSONArray(favorites))
                 .put("pending",new JSONArray(pending)).put("past",new JSONArray(past))
@@ -79,9 +90,30 @@ final class Listening {
     float rate() {return speed/100f;}
     static String speedLabel(int s) {return (s%100==0 ? Integer.toString(s/100) : Float.toString(s/100f))+" 倍";}
     static String gapLabel(int value) {return value==0 ? "不等待" : value+" 秒";}
+    List<Integer> pool(){
+        return scope==HOT?book.hot:scope==FIRST?book.first:book.ids;
+    }
+    private int initialQuestion(){
+        List<Integer> ids=pool();
+        return ids.get(mode==RANDOM?new Random().nextInt(ids.size()):0);
+    }
+    void changeScope(int selected){
+        if(scope==selected || selected<MIXED || selected>FIRST)return;
+        scope=selected;
+        past.retainAll(pool());
+        future.clear();
+        if(!pool().contains(current)){
+            current=initialQuestion();
+            stage=PROMPT;
+            position=remaining=0;
+            revealed=false;
+        }
+        while(!past.isEmpty() && past.get(past.size()-1)==current)past.remove(past.size()-1);
+        resetBag();
+    }
     private void resetBag() {
         pending.clear();
-        pending.addAll(book.ids);
+        pending.addAll(pool());
         pending.remove(Integer.valueOf(current));
         Collections.shuffle(pending);
     }
@@ -96,7 +128,7 @@ final class Listening {
         if(past.size()>250)past.remove(0);
     }
     void pick(int id) {
-        if(id==current || !book.items.containsKey(id))return;
+        if(id==current || !pool().contains(id))return;
         remember();
         current=id;
         future.clear();
@@ -112,10 +144,10 @@ final class Listening {
             remember();
             current=future.remove(future.size()-1);
         } else if(mode==ORDERED) {
-            pick(book.ids.get((book.ids.indexOf(current)+1)%book.ids.size()));
+            pick(pool().get((pool().indexOf(current)+1)%pool().size()));
         } else {
             if(pending.isEmpty()) {
-                pending.addAll(book.ids);
+                pending.addAll(pool());
                 Collections.shuffle(pending);
                 int end=pending.size()-1;
                 if(pending.get(end)==current) Collections.swap(pending,0,end);

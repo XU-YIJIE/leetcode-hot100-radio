@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
     Library library;
     PlayerPage player;
     private boolean wide, browsing;
-    private int lastWidth,lastHeight;
+    private int lastWidth,lastHeight,restoreCode=-1;
     private final ServiceConnection connection=new ServiceConnection(){
         @Override public void onServiceConnected(ComponentName name,IBinder binder){
             radio=((RadioService.LocalBinder)binder).radio();
@@ -72,7 +72,10 @@ public final class MainActivity extends Activity {
         });
         content.addOnLayoutChangeListener((view,l,t,r,b,oldL,oldT,oldR,oldB)->layoutIfNeeded());
         setContentView(root);
-        if(saved!=null)browsing=saved.getBoolean("library");
+        if(saved!=null){
+            browsing=saved.getBoolean("library");
+            restoreCode=saved.getInt("codeQuestion",-1);
+        }
         if(Build.VERSION.SDK_INT>=33)registerBack();
         bound=bindService(new Intent(this,RadioService.class),connection,BIND_AUTO_CREATE);
         if(!bound)problem();
@@ -91,6 +94,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("library",browsing);
+        if(player!=null && player.code.isOpen())out.putInt("codeQuestion",player.state.current);
     }
     private void layoutIfNeeded(){
         if(state==null || content.getWidth()==0 || content.getHeight()==0)return;
@@ -101,6 +105,8 @@ public final class MainActivity extends Activity {
         lastHeight=h;
         wide=w>=640 && h>=460;
         if(wide)browsing=false;
+        // 折叠、旋转或调整窗口后，继续显示同一题的代码。
+        if(player!=null && player.code.isOpen())restoreCode=player.state.current;
         content.removeAllViews();
         int rail=wide?clamp(Math.round(w*.335f),238,295):0;
         library=new Library(this,wide,h<430 && w>=550);
@@ -120,6 +126,8 @@ public final class MainActivity extends Activity {
             player.page.setVisibility(browsing?View.GONE:View.VISIBLE);
         }
         render(true);
+        if(restoreCode==state.current && state.revealed)player.code.toggle.callOnClick();
+        restoreCode=-1;
         library.locate();
     }
     private void render(boolean full){

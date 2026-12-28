@@ -52,11 +52,21 @@ def pack_data(apk):
     ids = {str(q["id"]) for q in questions}
     if len(questions) != 100 or set(links) != ids or len(ids) != 100:
         raise SystemExit("题号与原题链接不匹配")
-    entries = {"assets/questions.json": catalog}
-    for q in questions:
+    extra = HERE/"前100"
+    more = json.loads((extra/"题库.json").read_text("utf-8"))
+    missing = set(range(1, 101)) - {q["id"] for q in questions}
+    if len(more) != len(missing) or {q["id"] for q in more} != missing:
+        raise SystemExit("前 100 题有重复或遗漏")
+    links.update({str(q["id"]): q["slug"] for q in more})
+    entries = {"assets/questions.json": catalog, "assets/first100.json": extra/"题库.json"}
+    for q in questions + more:
+        source = ROOT/"Python示例"/f"{q['id']:04d}_{q['title']}.py"
+        compile(source.read_bytes(), str(source), "exec")
+        entries[f"assets/python/{q['id']}.py"] = source
+        base = resources if str(q["id"]) in ids else extra
         for p in range(2):
             name = f"{q['id']}-{p}.m4a"
-            entries["assets/audio/"+name] = resources/"音频"/name
+            entries["assets/audio/"+name] = base/"音频"/name
     with zipfile.ZipFile(apk,"a") as out:
         out.writestr("assets/links.json", json.dumps(links))
         for dest, source in entries.items():
@@ -104,7 +114,7 @@ def build(temp, dest, check):
                 raise SystemExit("资源内容或压缩方式异常 "+member)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(final,dest)
-    print("签名与对齐校验通过，题库与 200 段音频逐字节相同。")
+    print("签名与对齐校验通过，题库、155 份 Python 示例和 310 段音频均与原文件逐字节相同。")
     print(dest,hashlib.sha256(final.read_bytes()).hexdigest())
 
 

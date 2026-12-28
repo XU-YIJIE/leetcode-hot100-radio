@@ -287,6 +287,14 @@ public final class RadioService extends Service {
         }
         update();
     }
+    void setScope(int scope){
+        if(state.scope==scope)return;
+        int before=state.current;
+        savePosition();
+        state.changeScope(scope);
+        if(before==state.current)update();
+        else {revision++;playAt(0,playing);}
+    }
     void setMode(int mode){state.changeMode(mode);update();}
     void favorite(int id){
         if(!state.favorites.remove(id))state.favorites.add(id);

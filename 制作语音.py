@@ -201,13 +201,29 @@ def main():
     ap.add_argument('model',type=Path)
     ap.add_argument('--part',choices=['0','1','all'],default='all')
     ap.add_argument('--ids',nargs='+',type=int)
+    ap.add_argument('--first100',action='store_true',help='只制作安卓版题号一到一百中新增的题目')
     ap.add_argument('--workers',type=int,default=3)
     ap.add_argument('--threads',type=int,default=2)
     a=ap.parse_args()
     (a.dest/'音频').mkdir(exist_ok=True,parents=True)
-    rows=load_rows()
-    notes=read_script('口播讲解.txt') if a.part!='0' else {}
-    examples=read_script('口播举例.txt') if a.part!='1' else {}
+    if a.first100:
+        rows,notes,examples=[],{},{}
+        path=ROOT/'安卓版/前100/讲稿.txt'
+        for line in path.read_text().splitlines():
+            if not line.strip():
+                continue
+            row=dict(zip(FIELDS+['slug','oral'],line.split('|'),strict=True))
+            num=row['id']=int(row['id'])
+            notes[num]=row.pop('oral')
+            assert not re.search('[0-9a-zA-Z]', '|'.join(line.split('|')[1:8])+notes[num])
+            assert all(row.values()) and notes[num].endswith('。')
+            rows.append(row)
+        missing=set(range(1,101))-{q['id'] for q in load_rows()}
+        assert len(rows)==len(notes) and notes.keys()<=missing and (a.ids or notes.keys()==missing)
+    else:
+        rows=load_rows()
+        notes=read_script('口播讲解.txt') if a.part!='0' else {}
+        examples=read_script('口播举例.txt') if a.part!='1' else {}
     assert examples.keys() <= {q['id'] for q in rows}
     selected=[q for q in rows if not a.ids or q['id'] in a.ids]
     if a.part!='0':
@@ -232,7 +248,8 @@ def main():
     if not a.ids and a.part=='all':
         original=json.loads((ROOT/'工具/原版时长.json').read_text())
         for q in rows:
-            q['originalSeconds']=original[str(q['id'])]
+            if not a.first100:
+                q['originalSeconds']=original[str(q['id'])]
             q['clips']=[clips[q['id'],i] for i in (0,1)]
         (a.dest/'题库.json').write_text(json.dumps(rows,ensure_ascii=False))
         print('生成完毕，共',len(rows),'题')

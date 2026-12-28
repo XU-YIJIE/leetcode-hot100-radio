@@ -1,12 +1,17 @@
 # 热题电台
 
-在安卓手机或 Mac 上听力扣热题。内置 100 道题目，约 89 分钟的普通话合成语音。点播放或按下空格，随机抽题、朗读题干和例子、留出思考时间，然后讲解思路与复杂度。
+在安卓手机或 Mac 上离线听力扣题目。安卓版收录 155 题，Mac 版收录热题 100。点播放或按下空格，随机抽题、朗读题干和例子、留出思考时间，然后讲解思路与复杂度。
 
 ## 安卓版
 
-[下载安卓安装包](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.3.1/Hot100Radio-1.3.1-Android.apk) · [手机操作与构建说明](安卓版/README.md)
+[下载安卓安装包](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.4.0/Hot100Radio-1.4.0-Android.apk) · [手机操作与构建说明](安卓版/README.md)
 
-安卓版复用 Mac 1.3 的题库和中文讲解。点「题库」搜索题目，点底部播放键开始听题。两端的收藏与进度在各自设备上保存。
+安卓版 1.4.0 默认混合播放热题 100 和力扣第 1～100 题。两份题单重合 45 题，合计 155 题，每题都配有中文题干、举例、解法、复杂度分析和 Python 3 代码。310 段合成语音共约 132 分钟。两端的收藏与进度在各自设备上保存。
+
+- 打开「题库」，点顶部「混合题单」可切换到「热题 100」或「前 100 题」。切换会同步调整列表、进度统计和连播范围。
+- 点「解法」旁的「展开」，在复杂度下方点「Python 3 代码」即可阅读和复制。阅读代码不改变播放状态。
+
+[按题号查看 Python 示例](Python示例) · [下载中文题解与全部 Python 文件](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.4.0/Hot100Radio-1.4.0-Python.zip)
 
 ## Mac 版
 

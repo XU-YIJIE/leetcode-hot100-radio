@@ -18,7 +18,7 @@ final class Library {
     final ImageView clear,locate;
     final TextView[] tabs=new TextView[3];
     final String[] names={"全部","收藏","已听"};
-    final TextView empty,emptyAction,count;
+    final TextView empty,emptyAction,count,scope;
     final ProgressBar progress;
     final ListView list;
     private final ArrayList<Catalog.Question> shown=new ArrayList<>();
@@ -40,13 +40,24 @@ final class Library {
             v.put(head,v.art(R.drawable.brand),31,31);
             v.put(head,new Space(a),8,1);
         }
-        v.put(head,v.text(wide?"热题电台":"题库",20,INK,true),WRAP,WRAP);
-        v.spacer(head);
+        if(!wide && !shortScreen){
+            v.put(head,v.text("题库",20,INK,true),WRAP,WRAP);
+            v.spacer(head);
+        }
+        scope=v.action("",0,BLUE,0,10,this::chooseScope);
+        scope.setCompoundDrawables(null,null,v.icon(R.drawable.expand,BLUE,17),null);
+        scope.setCompoundDrawablePadding(v.dp(3));
+        v.pad(scope,6,0,6,0);
+        scope.setMaxWidth(v.dp(136));
+        v.compact(scope,11,15);
+        v.target(scope,0xffe6ebff,10,35);
+        if(wide || shortScreen)v.put(head,scope,0,48,1);
+        else v.put(head,scope,110,48);
         locate=v.button(R.drawable.locate,BLUE,21,"定位当前题目",this::locate);
         v.put(head,locate,48,48);
         LinearLayout top=shortScreen?v.row():view;
         if(shortScreen)v.put(view,top,MATCH,58);
-        if(shortScreen)v.put(top,head,164,52);
+        if(shortScreen)v.put(top,head,209,52);
         else v.put(top,head,MATCH,wide?67:55);
         LinearLayout header=shortScreen?v.row():v.column();
         v.pad(header,shortScreen?4:14,shortScreen?0:2,14,shortScreen?0:8);
@@ -113,7 +124,7 @@ final class Library {
         v.rule(view);
         LinearLayout footer=v.column();v.pad(footer,18,12,18,12);
         LinearLayout info=v.row();
-        TextView name=v.label("力扣热题",13,SUB,false);
+        TextView name=v.label("听题进度",13,SUB,false);
         v.decorate(name,R.drawable.headphones,SUB,16);
         count=v.label("",13,SUB,false);
         count.setFontFeatureSettings("tnum");
@@ -121,7 +132,6 @@ final class Library {
         v.fill(footer,info);
         progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(ColorStateList.valueOf(BLUE));
-        progress.setMax(state.book.ids.size());
         v.put(footer,progress,MATCH,18);
         if(!shortScreen)v.fill(view,footer);
         search.addTextChangedListener(new TextWatcher(){
@@ -136,6 +146,16 @@ final class Library {
             if(shown.isEmpty())return false;
             a.select(shown.get(0).id,false);return true;
         });
+    }
+    private void chooseScope(){
+        a.hideKeyboard();
+        String[] labels={"混合题单（去重后 "+state.book.ids.size()+" 题）",
+                "热题 100","前 100 题（题号 1～100）"};
+        a.choices("选择播放题单",labels,state.scope,this::selectScope);
+    }
+    void selectScope(int index){
+        a.radio.setScope(index);
+        list.post(()->list.setSelection(0));
     }
     private void context(Catalog.Question q){
         String[] values={"播放题目","直接听解法",state.favorites.contains(q.id)?"取消收藏":"收藏题目","在力扣打开原题"};
@@ -170,16 +190,22 @@ final class Library {
             tabs[i].setTextColor(i==filter?BLUE:SUB);
         }
         String query=search.getText().toString().trim();
+        String label=Listening.SCOPES[state.scope];
+        scope.setText(label);
+        scope.setContentDescription("切换播放题单，当前"+label);
         shown.clear();
-        for(Catalog.Question q:state.book.items.values()){
+        int n=0;
+        for(int id:state.pool()){
+            Catalog.Question q=state.book.items.get(id);
+            if(state.completed.contains(id))n++;
             if(filter==1 && !state.favorites.contains(q.id))continue;
             if(filter==2 && !state.completed.contains(q.id))continue;
             if(q.matches(query))shown.add(q);
         }
         empty.setText(!query.isEmpty()?"没有找到匹配的题目":filter==1?"还没有收藏的题目":"还没有听完的题目");
         emptyAction.setText(!query.isEmpty()?"清空搜索":"查看全部题目");
-        int n=state.completed.size();
-        count.setText("已听 "+n+" / "+state.book.ids.size());
+        count.setText("已听 "+n+" / "+state.pool().size());
+        progress.setMax(state.pool().size());
         progress.setProgress(n);
         adapter.notifyDataSetChanged();
         if(lastId!=state.current && query.isEmpty())center();
