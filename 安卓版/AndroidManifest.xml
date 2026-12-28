@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="cn.xuyijie.hot100radio" android:versionCode="10402" android:versionName="1.4.2">
+    package="cn.xuyijie.hot100radio" android:versionCode="10403" android:versionName="1.4.3">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

@@ -1,8 +1,13 @@
 """用标准库执行全部 Python 示例，给链表和树题提供与题目相同的节点接口。"""
+from copy import deepcopy
 from itertools import permutations
 from pathlib import Path
 import runpy
 import unittest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"工具"))
+from 题例 import read_samples, render
 
 
 class ListNode:
@@ -53,6 +58,128 @@ def example(number, name="Solution"):
 
 def solve(number):
     return example(number)()
+
+
+def tree(level):
+    """用题例里的层序数组建树。空位没有孩子。"""
+    nodes = [TreeNode(v) if v is not None else None for v in level]
+    rest = iter(nodes[1:])
+    for node in nodes:
+        if node is not None:
+            node.left, node.right = next(rest, None), next(rest, None)
+    return nodes[0]
+
+
+def level_order(root):
+    queue, result = [root], []
+    for node in queue:
+        if node is None:
+            result.append(None)
+        else:
+            result.append(node.val)
+            queue.extend([node.left, node.right])
+    while result and result[-1] is None:
+        result.pop()
+    return result
+
+
+def run_sample(number, params):
+    # 多次查询的题例只展示读取操作返回的值。
+    structures = {146: "LRUCache", 155: "MinStack", 208: "Trie", 295: "MedianFinder"}
+    if number in structures:
+        operations = params.pop("操作")
+        obj = example(number, structures[number])(*params.values())
+        results = []
+        for method, *args in operations:
+            item = getattr(obj, method)(*args)
+            if item is not None:
+                results.append(item)
+        return results
+
+    obj = solve(number)
+    method, = [name for name in vars(type(obj)) if not name.startswith("_")]
+    call = getattr(obj, method)
+    if number in (141, 142):
+        nodes = [ListNode(x) for x in params["链表"]]
+        for left, right in zip(nodes, nodes[1:]):
+            left.next = right
+        nodes[-1].next = nodes[params["尾接下标"]]
+        answer = call(nodes[0])
+        return answer.val if number == 142 else answer
+    if number == 160:
+        shared = chain(*params["公共尾部"])
+
+        def joined(prefix):
+            head = shared
+            for value in reversed(prefix):
+                head = ListNode(value, head)
+            return head
+        answer = call(joined(params["前段一"]), joined(params["前段二"]))
+        if answer is not shared:
+            raise AssertionError("相交链表返回的不是同一节点")
+        return answer.val
+    if number == 138:
+        pairs = params["节点"]
+        nodes = [Node(value) for value, _ in pairs]
+        for i, (_, target) in enumerate(pairs):
+            nodes[i].next = nodes[i + 1] if i + 1 < len(nodes) else None
+            nodes[i].random = nodes[target] if target is not None else None
+        copies = []
+        head = call(nodes[0])
+        while head is not None:
+            if head in nodes or head in copies:
+                raise AssertionError("链表副本含旧节点或环")
+            copies.append(head)
+            head = head.next
+        return [[p.val, copies.index(p.random) if p.random else None] for p in copies]
+
+    args = []
+    for label, value in params.items():
+        if label in ("链表", "链表一", "链表二"):
+            value = chain(*value)
+        elif label == "链表组":
+            value = [chain(*part) for part in value]
+        elif label in ("树", "树一", "树二"):
+            value = tree(value)
+        elif number in (36, 37, 79, 85, 200) and isinstance(value, list):
+            value = [list(row) for row in value]
+        args.append(value)
+    if number == 236:
+        nodes = [args[0]]
+        for node in nodes:
+            nodes.extend(x for x in (node.left, node.right) if x)
+        by_value = {node.val: node for node in nodes}
+        return call(args[0], by_value[args[1]], by_value[args[2]]).val
+    answer = call(*args)
+    if number in (31, 48, 73, 75, 88, 189, 283):
+        return args[0]
+    if number == 37:
+        return ["".join(row) for row in args[0]]
+    if number in (99, 114):
+        return level_order(args[0])
+    if number in (105, 108, 226):
+        return level_order(answer)
+    if number == 95:
+        return [level_order(node) for node in answer]
+    if isinstance(answer, ListNode):
+        return values(answer)
+    return answer
+
+
+class DisplaySamples(unittest.TestCase):
+    def test_samples(self):
+        samples = read_samples()
+        self.assertEqual(set(samples), set(files))
+        for number, sample in samples.items():
+            with self.subTest(number=number):
+                render(number, sample)
+                expected = sample["output"]
+                actual = run_sample(number, deepcopy(sample["input"]))
+                if number in (15, 17, 18, 22, 30, 39, 40, 46, 47, 49, 51, 77, 78, 90, 93, 95, 131, 347):
+                    self.assertCountEqual(actual, expected)
+                else:
+                    self.assertEqual(actual, expected)
+        print(f"已逐题执行并核对 {len(samples)} 道题的输入和输出。")
 
 
 class Examples(unittest.TestCase):

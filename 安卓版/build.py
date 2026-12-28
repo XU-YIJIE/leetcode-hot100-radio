@@ -8,11 +8,15 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT/"工具"))
+from 题例 import read_samples, write_catalog
+
 SDK = Path(os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or Path.home()/"Library/Android/sdk")
 TOOLS = SDK/"build-tools"/"37.0.0"
 JAR = SDK/"platforms/android-37.0/android.jar"
@@ -58,7 +62,14 @@ def pack_data(apk):
     if len(more) != len(missing) or {q["id"] for q in more} != missing:
         raise SystemExit("前 100 题有重复或遗漏")
     links.update({str(q["id"]): q["slug"] for q in more})
-    entries = {"assets/questions.json": catalog, "assets/first100.json": extra/"题库.json"}
+    samples = read_samples()
+    if set(samples) != {q["id"] for q in questions + more}:
+        raise SystemExit("题例与题库的题号不匹配")
+    entries = {}
+    for name, rows in [("questions.json", questions), ("first100.json", more)]:
+        target = apk.parent/name
+        write_catalog(rows, samples, target)
+        entries["assets/"+name] = target
     for q in questions + more:
         source = ROOT/"Python示例"/f"{q['id']:04d}_{q['title']}.py"
         compile(source.read_bytes(), str(source), "exec")
@@ -114,7 +125,7 @@ def build(temp, dest, check):
                 raise SystemExit("资源内容或压缩方式异常 "+member)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(final,dest)
-    print("签名与对齐校验通过，题库、155 份 Python 示例和 310 段音频均与原文件逐字节相同。")
+    print("签名与对齐校验通过，已核对 155 道题的题例和 Python 示例，以及 310 段音频。")
     print(dest,hashlib.sha256(final.read_bytes()).hexdigest())
 
 

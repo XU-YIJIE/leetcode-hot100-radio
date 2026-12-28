@@ -92,7 +92,18 @@ struct TranscriptView: View {
             .foregroundStyle(Color.blueInk)
         }.buttonStyle(TouchStyle())
     }
-    private func question(example: Bool) -> some View {
+    private func sampleRow(_ name:String, _ value:String, note:Bool = false) -> some View {
+        HStack(alignment:.firstTextBaseline,spacing:12) {
+            Text(name).font(.cn(14,.semibold)).foregroundStyle(Color.blueInk).fixedSize()
+            Text(value)
+                .font(value.contains("\n") ? .system(size:compact ? 15 : 16,design:.monospaced) : .cn(compact ? 15 : 16))
+                .monospacedDigit()
+                .lineSpacing(4).foregroundStyle(note ? Color(0x475373) : Color.ink)
+                .textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+                .frame(maxWidth:.infinity,alignment:.leading)
+        }
+    }
+    private var question: some View {
         VStack(alignment:.leading,spacing:compact ? 8 : 12) {
             HStack {
                 sectionTitle("题干","text.alignleft",model.stage == .prompt)
@@ -103,22 +114,18 @@ struct TranscriptView: View {
                 .lineSpacing(7).textSelection(.enabled)
                 .fixedSize(horizontal:false,vertical:true)
                 .frame(maxWidth:.infinity,alignment:.leading)
-            if example {
-                HStack(alignment:.firstTextBaseline,spacing:11) {
-                    Text("举例").font(.cn(14,.semibold)).foregroundStyle(Color.blueInk)
-                        .fixedSize()
-                    Text(q.example).font(.cn(compact ? 15 : 16))
-                        .lineSpacing(5).foregroundStyle(Color(0x475373))
-                        .textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-                }
-                .frame(maxWidth:.infinity,alignment:.leading)
-                .padding(.horizontal,15).padding(.vertical,13)
-                .background(Color(0xF3F5FD),in:RoundedRectangle(cornerRadius:10))
-                .padding(.top,3)
-            }
         }
     }
-    private func answer(alone: Bool) -> some View {
+    private var sample: some View {
+        VStack(alignment:.leading,spacing:compact ? 4 : 7) {
+            sampleRow("输入",q.sample.input)
+            sampleRow("输出",q.sample.output)
+            sampleRow("解释",q.sample.explanation,note:true)
+        }
+        .padding(.horizontal,15).padding(.vertical,compact ? 8 : 12)
+        .background(Color(0xF3F5FD),in:RoundedRectangle(cornerRadius:10))
+    }
+    private var answer: some View {
         VStack(alignment:.leading,spacing:compact ? 8 : 12) {
             HStack(spacing:9) {
                 sectionTitle("解法","lightbulb",model.stage == .answer)
@@ -132,13 +139,13 @@ struct TranscriptView: View {
                 Spacer()
                 Button { model.revealed.toggle() } label: {
                     HStack(spacing:6) {
-                        Text(showSolution ? (alone ? "看题干" : "收起") : "展开")
+                        Text(showSolution ? "看题干" : "展开")
                         Image(systemName:showSolution ? "chevron.up":"chevron.down").font(.cn(11,.semibold))
                     }
                     .font(.cn(13,.medium)).foregroundStyle(Color.secondaryInk)
                     .padding(.horizontal,8).frame(height:30)
                 }.buttonStyle(TouchStyle())
-                .accessibilityLabel(showSolution ? (alone ? "查看题干" : "收起解法") : "展开解法")
+                .accessibilityLabel(showSolution ? "收起解法，回到题干和题例" : "展开解法")
                 plainAction(model.stage == .answer || model.hasEnded ? "重听解法" : "直接听解法",
                             model.stage == .answer || model.hasEnded ? "arrow.counterclockwise" : "play.fill") {
                     model.jumpToAnswer()
@@ -146,7 +153,7 @@ struct TranscriptView: View {
                 .background(Color(0xECF0FF),in:RoundedRectangle(cornerRadius:8))
             }
             if showSolution {
-                Text(q.solution).font(.cn(compact ? 16 : 17)).lineSpacing(7)
+                Text(q.solution).font(.cn(compact ? 16 : 17)).lineSpacing(compact ? 5 : 7)
                     .textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
                     .frame(maxWidth:.infinity,alignment:.leading)
                 HStack(alignment:.firstTextBaseline,spacing:8) {
@@ -165,31 +172,33 @@ struct TranscriptView: View {
             }
         }
     }
-    private func transcript(example:Bool, answerOnly:Bool = false) -> some View {
-        let gap:CGFloat = example ? (compact ? 13 : 20) : 13
+    private func transcript(includePrompt:Bool) -> some View {
+        let gap:CGFloat = compact ? 8 : 13
         return VStack(alignment:.leading,spacing:gap) {
-            if !answerOnly {
-                question(example:example)
-                Rectangle().fill(Color.rule).frame(height:1)
-            }
-            answer(alone:answerOnly)
+            if includePrompt { question }
+            sample
+            if includePrompt { Rectangle().fill(Color.rule).frame(height:1) }
+            answer.id("解法")
         }
         .frame(maxWidth:850,alignment:.leading)
         .padding(.horizontal,inset)
-        .padding(.top,compact ? 16 : (example ? 25 : 20))
-        .padding(.bottom,compact ? 13 : 17)
+        .padding(.vertical,compact ? 8 : 17)
         .frame(maxWidth:.infinity,alignment:.center)
         .fixedSize(horizontal:false,vertical:true)
     }
     var body: some View {
-        // 优先保留完整的题干和例子。空间不足时依次折叠例子和题干。
+        // 小窗口优先把题例与解法完整排在一起。较长的题例始终可以滚动查看。
         ViewThatFits(in:.vertical) {
-            transcript(example:true)
-            if showSolution { transcript(example:false) }
-            ScrollView {
-                transcript(example:!showSolution,answerOnly:showSolution)
+            transcript(includePrompt:true)
+            if showSolution { transcript(includePrompt:false) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    transcript(includePrompt:true).id("题干")
+                }
+                .onChange(of:model.revision * 2 + (showSolution ? 1 : 0), initial:true) { _,_ in
+                    proxy.scrollTo(showSolution ? "解法" : "题干",anchor:.top)
+                }
             }
-            .id(model.revision * 2 + (showSolution ? 1 : 0))
         }
         .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
     }

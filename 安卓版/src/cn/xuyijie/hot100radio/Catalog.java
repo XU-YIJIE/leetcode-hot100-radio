@@ -8,8 +8,8 @@ import java.nio.charset.StandardCharsets;
 
 final class Catalog {
     static final class Question {
-        final int id, boundary, length;
-        final String title, topic, level, prompt, example, solution, cost, link, python;
+        final int id, boundary, length, exampleStart;
+        final String title, topic, level, prompt, input, output, explanation, solution, cost, link, python;
         final int[][] wave = new int[2][];
 
         Question(Context app, JSONObject q, JSONObject links) throws JSONException, IOException {
@@ -18,7 +18,10 @@ final class Catalog {
             topic=q.getString("topic");
             level=q.getString("level");
             prompt=q.getString("prompt");
-            example=q.getString("example");
+            JSONObject sample=q.getJSONObject("sample");
+            input=sample.getString("input");
+            output=sample.getString("output");
+            explanation=sample.getString("explanation");
             solution=q.getString("solution");
             cost=q.getString("cost");
             python=read(app,"python/"+id+".py");
@@ -33,6 +36,7 @@ final class Catalog {
                 wave[i]=new int[bars.length()];
                 for (int j=0;j<bars.length();j++) wave[i][j]=bars.getInt(j);
             }
+            exampleStart=(int)Math.round(clips.getJSONObject(0).getJSONArray("marks").getDouble(2)*1000);
             boundary=ms[0];
             length=boundary+ms[1];
         }

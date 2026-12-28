@@ -83,6 +83,14 @@ public final class RadioChecks extends Instrumentation {
         });
         transmit(name);
     }
+    // 检查播放器内部的可见性。锁屏时整个 Activity 的窗口可能不可见。
+    private boolean inLayout(View field){
+        while(field!=a.player.page){
+            if(field.getVisibility()!=View.VISIBLE || !(field.getParent() instanceof View))return false;
+            field=(View)field.getParent();
+        }
+        return field.getVisibility()==View.VISIBLE;
+    }
     private void checkCodeLayout(CodeSection code){
         android.text.Layout layout=code.source.getLayout();
         check(code.source.getHeight()>0 && layout!=null,"代码高度");
@@ -103,6 +111,18 @@ public final class RadioChecks extends Instrumentation {
                 page.update(true);
                 page.page.measure(width,height);
                 page.page.layout(0,0,a.v.dp(w),a.v.dp(h));
+                Catalog.Question q=s.q();
+                check(page.input.getText().toString().equals(q.input.replace('，','\n'))
+                    || page.input.getText().toString().equals(q.input),"题例输入 "+id);
+                check(page.output.getText().toString().equals(q.output)
+                    && page.explanation.getText().toString().equals(q.explanation),"题例与题号一致 "+id);
+                for(TextView field:new TextView[]{page.input,page.output,page.explanation}){
+                    android.text.Layout layout=field.getLayout();
+                    check(field.length()>0 && layout!=null && field.getHeight()>=layout.getHeight(),"题例高度 "+id);
+                    for(int line=0;line<layout.getLineCount();line++)
+                        check(layout.getEllipsisCount(line)==0 && layout.getLineRight(line)<=layout.getWidth()+1,
+                            "题例显示不全 "+id+" 行 "+line+" 宽 "+w+" "+field.getText());
+                }
                 for(TextView text:new TextView[]{page.number,page.topic,page.level,page.title,
                     page.expand,page.jump,page.favorite,page.controls.gap,page.controls.mode,page.controls.speed}){
                     android.text.Layout layout=text.getLayout();
@@ -113,7 +133,7 @@ public final class RadioChecks extends Instrumentation {
             }
             s.current=restore;
             check(issues.length()==0,"标题截断 "+issues);
-            result("title check "+w+" dp, 155 questions OK");
+            result("title check "+w+" dp, 155 questions and examples OK");
         });
     }
     private void verifyAudio() throws Exception {
@@ -164,6 +184,10 @@ public final class RadioChecks extends Instrumentation {
             result("mounted "+a.root.getWidth()+"x"+a.root.getHeight());
             shot("cover");
             ui(()->{
+                check(inLayout(a.player.input) && a.player.input.getText().toString().contains("[3, 0, 1, 3]")
+                    && a.player.output.getText().toString().equals("5"),"未展开也能看题例");
+            });
+            ui(()->{
                 a.player.favorite.callOnClick();
                 check(s.favorites.contains(42),"收藏");
                 a.player.expand.callOnClick();
@@ -174,6 +198,7 @@ public final class RadioChecks extends Instrumentation {
                 CodeSection code=a.player.code;
                 check(code.view.getVisibility()==View.VISIBLE && code.view.getHeight()>0 && code.isOpen(),"展开后代码可读");
                 int top=a.player.body.getTop()+a.player.solutionHead.getTop()-a.player.scroll.getScrollY();
+                check(inLayout(a.player.input) && inLayout(a.player.output),"展开后仍能上滑回看题例");
                 check(top>=0 && top<=a.v.dp(12),"从解法开头阅读 "+top);
                 check(!r.playing && code.isOpen() && code.copy.getVisibility()==View.VISIBLE,"展开不启动播放");
                 check(code.source.getText().toString().contains("def trap(self, height)"),"接雨水代码");
@@ -265,6 +290,26 @@ public final class RadioChecks extends Instrumentation {
             modelScreen("wide",710,730,true);
             modelScreen("narrow",320,655,false);
             modelScreen("landscape",796,312,false);
+            ui(()->setQuestion(1));
+            modelScreen("twosum",390,804,false);
+            ui(()->setQuestion(37));
+            shot("sudoku");
+            ui(()->a.player.scroll.scrollTo(0,a.player.body.getBottom()));
+            shot("sudokubottom");
+            ui(()->{
+                a.player.expand.callOnClick();
+                check(a.player.code.isOpen(),"长题例展开解法和代码");
+            });
+            shot("sudokuanswer");
+            ui(()->{
+                int top=a.player.body.getTop()+a.player.solutionHead.getTop()-a.player.scroll.getScrollY();
+                check(top>=0 && top<=a.v.dp(12),"长题例定位解法 "+top);
+                a.player.expand.callOnClick();
+            });
+            shot("sudokureturn");
+            ui(()->check(a.player.scroll.getScrollY()==0 && inLayout(a.player.input),"返回题干与题例"));
+            ui(()->setQuestion(146));
+            modelScreen("operations",360,760,false);
             ui(()->{setQuestion(34);r.reveal();});
             modelScreen("wideanswer",846,700,true);
             ui(()->{setQuestion(42);});

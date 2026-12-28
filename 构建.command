@@ -15,7 +15,7 @@ arch="$(/usr/bin/uname -m)"
 flags=(-swift-version 5 -target "$arch-apple-macosx14.0" -j 6 -module-cache-path "$CLANG_MODULE_CACHE_PATH")
 /bin/mkdir -p "$content/MacOS" "$content/Resources/音频" "$scratch/电台.iconset"
 /bin/cp 应用信息.plist "$content/Info.plist"
-/bin/cp 资源/题库.json "$content/Resources/"
+/usr/bin/python3 -B 工具/题例.py 资源/题库.json "$content/Resources/题库.json"
 tracks=(资源/音频/*.m4a)
 if (( ${#tracks} != 200 )); then
     print -u2 '音频文件不全，请检查资源目录。'

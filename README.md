@@ -4,14 +4,15 @@
 
 ## 安卓版
 
-[下载安卓安装包](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.4.2/Hot100Radio-1.4.2-Android.apk) · [手机操作与构建说明](安卓版/README.md)
+[下载安卓安装包](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.4.3/Hot100Radio-1.4.3-Android.apk) · [手机操作与构建说明](安卓版/README.md)
 
-安卓版 1.4.2 默认混合播放热题 100 和力扣第 1～100 题。两份题单重合 45 题，合计 155 题，每题都配有中文题干、举例、解法、复杂度分析和 Python 3 代码。310 段合成语音共约 132 分钟。两端的收藏与进度在各自设备上保存。
+安卓版 1.4.3 默认混合播放热题 100 和力扣第 1～100 题。两份题单重合 45 题，合计 155 题，每题都配有中文题干、输入输出题例、解法、复杂度分析和 Python 3 代码。310 段合成语音共约 132 分钟。两端的收藏与进度在各自设备上保存。
 
 - 打开「题库」，点顶部「混合题单」可切换到「热题 100」或「前 100 题」。切换会同步调整列表、进度统计和连播范围。
+- 在题干下方直接看输入、输出和解释。展开解法后，向上滚动回看题例，或点「看题干」返回顶部。
 - 点「解法」旁的「展开」，一次查看中文解法、复杂度和 Python 3 代码。点代码标题可单独收起或展开代码，不影响播放。
 
-[按题号查看 Python 示例](Python示例) · [下载中文题解与全部 Python 文件](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.4.2/Hot100Radio-1.4.2-Python.zip)
+[按题号查看 Python 示例](Python示例) · [下载中文题解与全部 Python 文件](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/download/android-v1.4.3/Hot100Radio-1.4.3-Python.zip)
 
 ## Mac 版
 
@@ -24,6 +25,6 @@
 - 收藏、进度和播放偏好保存在本机。只有主动查看原题时才会打开浏览器。
 - 题名和题干经过中文口语化改写，具体条件以[力扣热题 100](https://leetcode.cn/studyplan/top-100-liked/)原题为准。
 
-1.3 版的解法从具体例子讲起，先说清楚为什么这样想，再讲做法和复杂度。屏幕上保留精简的文字提要，适合随时回看。可以在[发行版本页](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/tag/v1.3.0)下载《接雨水》的完整试听。
+Mac 版 1.3.1 的 100 道题都增加了输入、输出和中文解释。小窗口中可以滚动查看较长的题例，点「看题干」可从解法返回。可以在[发行版本页](https://github.com/XU-YIJIE/leetcode-hot100-radio/releases/tag/v1.3.0)下载《接雨水》的完整试听。
 
 参见[Mac 版使用说明与构建步骤](使用说明.md)。

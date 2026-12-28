@@ -1,5 +1,6 @@
 package cn.xuyijie.hot100radio;
 
+import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
@@ -15,13 +16,15 @@ final class PlayerPage {
     final ScrollView scroll;
     final Controls controls;
     final CodeSection code;
-    TextView number,topic,level,title,favorite,prompt,example,hint,solution,cost,expand,jump,
+    TextView number,topic,level,title,favorite,prompt,input,output,explanation,hint,solution,cost,expand,jump,
         promptHead,answerHead,browse,again;
     private int previousId=-1,previousRevision=-1,previousStage=-1,seconds=-1;
     private boolean expanded;
     private final int width,gutter,artWidth,coverWidth;
-    private final LinearLayout questionBlock;
-    private final boolean compact,landscape,shortScreen;
+    private final LinearLayout questionBlock,sample;
+    private final boolean landscape,shortScreen;
+    private boolean readingExample,positionPending;
+    private int dataWidth;
     PlayerPage(MainActivity a,int width,int height,boolean wide) {
         this.a=a;v=a.v;state=a.state;radio=a.radio;
         this.width=width;
@@ -29,7 +32,6 @@ final class PlayerPage {
         shortScreen=height<710 || v.c.getResources().getConfiguration().fontScale>1.19f;
         coverWidth=landscape?clamp(Math.round(width*.345f),232,315):width;
         gutter=landscape?16:width>520?30:width>=350?20:15;
-        compact=width<550 || height<790;
         float scale=v.c.getResources().getConfiguration().fontScale;
         int desired=clamp(Math.round(width*.405f),86,228);
         int minText=Math.round(210+Math.max(0,scale-1)*133);
@@ -37,7 +39,16 @@ final class PlayerPage {
         page=v.column();
         page.setBackgroundColor(WHITE);
         if(!wide && !landscape)phoneBar(page);
-        scroll=new ScrollView(a);
+        scroll=new ScrollView(a){
+            @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+                super.onLayout(changed,l,t,r,b);
+                // 在 ScrollView 完成自身定位之后，再按新题例和解法的实际高度滚动。
+                if(positionPending){
+                    positionPending=false;
+                    scrollTo(0,state.revealed?solutionTop():0);
+                }
+            }
+        };
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setVerticalFadingEdgeEnabled(true);
         scroll.setFadingEdgeLength(v.dp(11));
@@ -75,17 +86,14 @@ final class PlayerPage {
         prompt=copy(16.5f,INK);
         v.pad(prompt,0,shortScreen?0:3,0,shortScreen?8:13);
         v.fill(questionBlock,prompt);
-        LinearLayout box=v.row();
-        box.setGravity(Gravity.TOP);
-        box.setBackground(v.shape(PAPER,11));
-        v.pad(box,12,shortScreen?7:11,12,shortScreen?7:11);
-        TextView label=v.text("举例",14,BLUE,true);
-        label.setLineSpacing(v.dp(5),1);
-        example=copy(14.5f,0xff465373);
-        v.put(box,label,WRAP,WRAP);
-        v.put(box,new Space(a),9,1);
-        v.put(box,example,0,WRAP,1);
-        v.fill(questionBlock,box);
+        sample=v.column();
+        sample.setBackground(v.shape(PAPER,11));
+        int pad=shortScreen?9:12;
+        v.pad(sample,13,pad,13,pad);
+        input=sampleRow("输入",true);
+        output=sampleRow("输出",true);
+        explanation=sampleRow("解释",false);
+        v.fill(questionBlock,sample);
         v.put(questionBlock,new Space(a),1,shortScreen?9:19);v.rule(questionBlock);v.put(questionBlock,new Space(a),1,shortScreen?1:6);
         solutionHead=v.row();
         answerHead=section("解法");
@@ -120,6 +128,27 @@ final class PlayerPage {
         v.fill(page,controls.view);
     }
 
+    private TextView sampleRow(String name,boolean data){
+        if(sample.getChildCount()>0)v.put(sample,new Space(a),1,shortScreen?5:7);
+        LinearLayout row=v.row();
+        row.setGravity(Gravity.TOP);
+        TextView label=v.text(name,14,BLUE,true);
+        v.put(row,label,WRAP,WRAP);
+        if(sample.getChildCount()==0){
+            int panel=landscape?width-coverWidth:width;
+            dataWidth=v.dp(panel-2*gutter-12)-sample.getPaddingLeft()-sample.getPaddingRight()
+                    -(int)Math.ceil(label.getPaint().measureText(name))-2;
+        }
+        v.put(row,new Space(a),12,1);
+        TextView value=copy(data?15:14.5f,data?INK:0xff465373);
+        value.setLineSpacing(v.dp(3),1);
+        value.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        value.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        value.setFontFeatureSettings("tnum");
+        v.put(row,value,0,WRAP,1);
+        v.fill(sample,row);
+        return value;
+    }
     private void phoneBar(LinearLayout parent){
         LinearLayout bar=v.row();
         bar.setBackgroundColor(0xfff1f4ff);
@@ -222,7 +251,16 @@ final class PlayerPage {
         if(q.id==105)name="从前序与中序遍历序列\n构造二叉树";
         if(q.id==438)name="找到字符串中所有\n字母异位词";
         title.setText(name);
-        prompt.setText(q.prompt);example.setText(q.example);
+        prompt.setText(q.prompt);
+        Typeface type=q.input.contains("\n") || q.output.contains("\n") || q.id==68 ?
+                Typeface.MONOSPACE : Typeface.DEFAULT;
+        input.setTypeface(type);
+        output.setTypeface(type);
+        // 参数放不下时按整组换行，避免把目标值单独挤到下一行。
+        input.setText(q.input.contains("，") && input.getPaint().measureText(q.input)>dataWidth
+                ? q.input.replace('，','\n') : q.input);
+        output.setText(q.output);
+        explanation.setText(q.explanation);
         solution.setText(q.solution);cost.setText(q.cost);
     }
     private void toggleSolution(){
@@ -231,22 +269,25 @@ final class PlayerPage {
         if(state.revealed)showSolutionCode();
     }
     void showSolutionCode(){
-        code.setOpen(true,()->scroll.scrollTo(0,solutionTop()));
+        code.setOpen(true,null);
+        scrollToSection();
     }
     private int solutionTop(){
         return Math.max(0,body.getTop()+solutionHead.getTop()-v.dp(10));
     }
-    private void scrollToSection(boolean showAnswer) {
-        scroll.post(()->{
-            if(code.isOpen())return;
-            int desired=0;
-            if(showAnswer && !compact) {
-                int header=solutionTop();
-                int end=body.getBottom()-scroll.getHeight();
-                desired=Math.max(0,Math.min(header,end));
-            }
-            scroll.scrollTo(0,desired);
-        });
+    private void scrollToSection(){
+        positionPending=true;
+        scroll.requestLayout();
+    }
+    private void followExample() {
+        // 仅在刚读到例子、用户还停在顶部且屏幕放不下时跟随一次。
+        boolean active=state.stage==PROMPT && state.position>=state.q().exampleStart;
+        if(active && !readingExample && radio.playing && !state.revealed && scroll.getScrollY()==0){
+            int top=body.getTop()+questionBlock.getTop()+sample.getTop();
+            int overflow=top+sample.getHeight()+v.dp(12)-scroll.getHeight();
+            if(overflow>0)scroll.smoothScrollTo(0,Math.min(top-v.dp(10),overflow));
+        }
+        readingExample=active;
     }
     void update(boolean full) {
         controls.update(full);
@@ -257,7 +298,8 @@ final class PlayerPage {
             hint.setTextColor(BLUE);
             hint.setText(radio.playing?"思考 "+now+" 秒后，自动讲解。":"思考已暂停，还剩 "+now+" 秒。");
         }
-        if(!full)return;
+        if(!full){followExample();return;}
+        if(previousId!=state.current || previousRevision!=radio.revision)readingExample=false;
         Catalog.Question q=state.q();
         if(previousId!=q.id)tagQuestion(q);
         boolean liked=state.favorites.contains(q.id);
@@ -269,11 +311,9 @@ final class PlayerPage {
         boolean answer=state.stage>=ANSWER;
         jump.setText(answer?"重听解法":"直接听解法");
         v.decorate(jump,answer?R.drawable.again:R.drawable.play,BLUE,14);
-        boolean alone=state.revealed && compact;
-        questionBlock.setVisibility(alone?View.GONE:View.VISIBLE);
-        expand.setText(state.revealed?(alone?"看题干":"收起"):"展开");
+        expand.setText(state.revealed?"看题干":"展开");
         expand.setCompoundDrawables(null,null,v.icon(state.revealed?R.drawable.collapse:R.drawable.expand,SUB,14),null);
-        expand.setContentDescription(state.revealed?(alone?"看题干":"收起解法"):"展开解法和 Python 代码");
+        expand.setContentDescription(state.revealed?"收起解法，回到题干和题例":"展开解法和 Python 代码");
         if(!thinking){
             hint.setTextColor(SUB);
             hint.setText(answer?"解法已收起，展开可查看讲解和代码。":state.gap==0?"读完题干和例子后，自动讲解。":
@@ -285,7 +325,7 @@ final class PlayerPage {
         boolean changed=previousId!=q.id || expanded!=state.revealed || previousRevision!=radio.revision;
         if(changed)code.bind(q,state.revealed);
         if(changed || (!code.isOpen() && previousStage!=state.stage && state.stage==ANSWER))
-            scrollToSection(state.revealed);
+            scrollToSection();
         else if(!code.isOpen() && previousStage!=THINKING && thinking)
             scroll.post(()->scroll.smoothScrollTo(0,body.getBottom()));
         expanded=state.revealed;

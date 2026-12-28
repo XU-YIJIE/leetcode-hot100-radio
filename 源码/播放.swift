@@ -10,6 +10,10 @@ struct AudioClip: Decodable {
 }
 
 struct Question: Identifiable, Decodable {
+    struct Sample: Decodable {
+        let input, output, explanation: String
+    }
+    let sample: Sample
     let id: Int
     let title, topic, level, prompt, example, solution, cost: String
     let clips: [AudioClip]

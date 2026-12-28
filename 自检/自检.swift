@@ -67,6 +67,7 @@ extension RadioApp {
                 exit(0)
             }
             await wait(0.5)
+            check(model.item.sample.input.contains("[3, 0, 1, 3]") && model.item.sample.output == "5","接雨水题例")
             shot("默认")
             model.select(34,play:false)
             await wait(0.3)
@@ -86,6 +87,15 @@ extension RadioApp {
             await wait(0.4)
             model.playPause()
             shot("小窗口解法")
+            model.select(51,play:false)
+            await wait(0.3)
+            shot("多行题例")
+            model.revealed = true
+            await wait(0.3)
+            shot("多行解法")
+            model.revealed = false
+            await wait(0.3)
+            shot("多行题例返回")
             window.setContentSize(NSSize(width:1440,height:900))
             model.select(105,play:false)
             model.revealed=true
@@ -118,6 +128,7 @@ extension RadioApp {
             var total:Double=0
             let regular = try! NSRegularExpression(pattern:"[A-Za-z]")
             for q in model.questions {
+                check([q.sample.input,q.sample.output,q.sample.explanation].allSatisfy { !$0.isEmpty }, "题例完整 \(q.id)")
                 let text=[q.title,q.topic,q.level,q.prompt,q.example,q.solution,q.cost].joined()
                 check(regular.numberOfMatches(in:text,range:NSRange(text.startIndex...,in:text))==0,"中文检查")
                 for part in 0...1 {
