@@ -101,8 +101,6 @@ enum Stage: String, Codable {
     let questions: [Question]
     let ids: [Int]
     let directory: URL
-    let quiz: Quiz
-    private var resumeRadio = false
     private let store: UserDefaults?
     private let saveKey = "热题电台.播放记录.一"
     private(set) var record: ListeningRecord
@@ -130,8 +128,6 @@ enum Stage: String, Codable {
     var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     init(questions: [Question], directory: URL, defaults: UserDefaults? = .standard, muted: Bool = false) {
-        self.quiz = Quiz(questions:questions,folder:directory.deletingLastPathComponent().appendingPathComponent("挑战"),
-                         defaults:defaults,muted:muted)
         self.questions = questions
         self.directory = directory
         self.index = Dictionary(uniqueKeysWithValues: questions.map { ($0.id, $0) })
@@ -325,26 +321,5 @@ enum Stage: String, Codable {
         }
         persist()
     }
-    func startChallenge(review:Bool = false) {
-        guard !quiz.active else {return}
-        guard quiz.ready else {
-            alert = "挑战题库不完整，仍然可以使用普通电台。"
-            return
-        }
-        let retry = review ? Array(quiz.history.review.shuffled().prefix(5)) : nil
-        if let retry, retry.isEmpty {return}
-        resumeRadio = isPlaying
-        if resumeRadio {playPause()}
-        quiz.begin(rate:rate,retry:retry)
-    }
-    func leaveChallenge(listenTo id:Int? = nil) {
-        guard quiz.active else {return}
-        quiz.stop()
-        if let id {
-            select(id,play:false)
-            jumpToAnswer()
-        } else if resumeRadio && !isPlaying {playPause()}
-        resumeRadio=false
-    }
-    func close() {quiz.stop(); persist(); detach()}
+    func close() { persist(); detach() }
 }

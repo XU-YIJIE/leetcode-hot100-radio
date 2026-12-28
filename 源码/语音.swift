@@ -62,7 +62,7 @@ import Foundation
         Self.queue.async(execute:task)
         DispatchQueue.main.asyncAfter(deadline:.now()+3) { [weak self] in self?.unableToStart(token) }
     }
-    // 部分设备关闭输出时不会发送结束通知，避免连播或答题一直卡在朗读阶段。
+    // 部分设备关闭输出时不会发送结束通知，避免连播一直停在朗读阶段。
     private func watchEnd(_ token:Int) {
         let timer=Timer(timeInterval:0.35,repeats:true) { [weak self] _ in
             MainActor.assumeIsolated {

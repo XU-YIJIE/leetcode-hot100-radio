@@ -61,19 +61,6 @@ final class RadioApp: NSObject, NSApplicationDelegate {
         keys = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
             guard let self, event.window === self.window, !(self.window.firstResponder is NSTextView),
                   event.modifierFlags.intersection([.command,.control,.option,.shift]).isEmpty else { return event }
-            let game=self.model.quiz
-            if game.active {
-                if event.isARepeat {return nil}
-                switch event.keyCode {
-                case 18,83: game.answer(0)
-                case 19,84: game.answer(1)
-                case 49: game.toggle()
-                case 53: self.model.leaveChallenge()
-                case 36,76: if game.graded {game.advance()}
-                default: return event
-                }
-                return nil
-            }
             switch event.keyCode {
             case 49: if !event.isARepeat { self.model.playPause() }
             case 123: self.model.rewind(-10)
@@ -133,9 +120,6 @@ final class RadioApp: NSObject, NSApplicationDelegate {
         play.addItem(withTitle:"重听题干",action:#selector(replay),keyEquivalent:"r").target=self
         play.addItem(withTitle:"直接听解法",action:#selector(solution),keyEquivalent:"j").target=self
         play.addItem(withTitle:"收藏或取消收藏",action:#selector(like),keyEquivalent:"d").target=self
-        play.addItem(.separator())
-        play.addItem(withTitle:"五题挑战",action:#selector(challenge),keyEquivalent:"g").target=self
-        play.addItem(withTitle:"回到电台",action:#selector(backToRadio),keyEquivalent:"").target=self
         let win=menu("窗口")
         win.addItem(withTitle:"最小化",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
         win.addItem(withTitle:"缩放",action:#selector(NSWindow.performZoom(_:)),keyEquivalent:"")
@@ -145,15 +129,12 @@ final class RadioApp: NSObject, NSApplicationDelegate {
     @objc private func about() {
         let panel=NSAlert()
         panel.messageText="热题电台"
-        panel.informativeText="第 1.1 版\n\n力扣热题一百道，普通话离线播报。\n\n题干为口语化改写，原题以力扣中文站为准。收藏、进度和播放偏好只保存在本机。\n\n空格键播放或暂停，左右方向键回退或前进十秒。挑战中按数字一或二抢答。"
+        let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+        panel.informativeText="第 \(version) 版\n\n力扣热题一百道，普通话离线播报。\n\n题干为口语化改写，原题以力扣中文站为准。收藏、进度和播放偏好只保存在本机。\n\n空格键播放或暂停，左右方向键回退或前进十秒。"
         panel.addButton(withTitle:"好")
         panel.beginSheetModal(for:window)
     }
-    @objc private func challenge() { model.startChallenge() }
-    @objc private func backToRadio() { model.leaveChallenge() }
-    @objc private func toggle() {
-        if model.quiz.active {model.quiz.toggle()} else {model.playPause()}
-    }
+    @objc private func toggle() {model.playPause()}
     @objc private func previous() {model.previous()}
     @objc private func next() {model.next()}
     @objc private func replay() {model.replay()}
@@ -161,17 +142,4 @@ final class RadioApp: NSObject, NSApplicationDelegate {
     @objc private func like() {model.favorite(model.item.id)}
     @objc private func find() {NotificationCenter.default.post(name:.radioFind,object:nil)}
     @objc private func locate() {NotificationCenter.default.post(name:.radioLocate,object:nil)}
-}
-
-extension RadioApp: NSMenuItemValidation {
-    func validateMenuItem(_ item:NSMenuItem) -> Bool {
-        guard let model else {return false}
-        switch item.action {
-        case #selector(about): return true
-        case #selector(backToRadio): return model.quiz.active
-        case #selector(toggle): return !model.quiz.active || model.quiz.canPause
-        case #selector(previous): return !model.quiz.active && model.canGoBack
-        default: return !model.quiz.active
-        }
-    }
 }

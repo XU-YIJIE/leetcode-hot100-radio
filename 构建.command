@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 可选参数为应用的新路径，也可传入“自检”运行静音测试。
+# 可选参数为应用的新路径，也可传入“自检”或“离线自检”。
 set -eu
 root="${0:A:h}"
 cd "$root"
@@ -22,12 +22,6 @@ if (( ${#tracks} != 200 )); then
     exit 1
 fi
 /bin/cp "${tracks[@]}" "$content/Resources/音频/"
-challenge=(资源/挑战/*.m4a)
-if [[ ! -s "资源/挑战/挑战.json" || ${#challenge} != 222 ]]; then
-    print -u2 '五题挑战题库或语音不全。'
-    exit 1
-fi
-/bin/cp -R 资源/挑战 "$content/Resources/"
 print '正在生成图标……'
 /usr/bin/swiftc "${flags[@]}" 工具/图标.swift 源码/插画.swift -o "$scratch/生成图标"
 "$scratch/生成图标" "$scratch/电台.iconset"

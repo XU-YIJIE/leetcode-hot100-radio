@@ -35,7 +35,6 @@ struct BrandMark: View {
 /// 画布依次绘制天线、机壳、调频盘、扬声器和旋钮。保持等比，不裁掉天线尖端。
 struct RadioArt: View {
     var icon = false
-    var signal: CGFloat = 0
     var body: some View {
         Canvas { ctx,size in
             let scale = min(size.width/332, size.height/216)
@@ -71,20 +70,20 @@ struct RadioArt: View {
                 fill(circ(176,111,90),Color.white.opacity(0.42))
                 fill(circ(299,139,3.2),Color(0x8798FF))
                 fill(circ(38,96,2.5),Color(0x899BFF))
-                spark(60,70,11+4*signal,Color(0x667CF0))
+                spark(60,70,11,Color(0x667CF0))
                 spark(283,158,10,Color(0x536BEB))
-                spark(210,25,9+3*signal,Color(0xFFBC35))
+                spark(210,25,9,Color(0xFFBC35))
                 spark(293,56,14,Color(0xFFB733))
                 fill(Path(ellipseIn:CGRect(x:54,y:179,width:219,height:15)),Color(0x6879D8).opacity(0.15))
                 for i in 0..<3 {
                     var path=Path()
                     let point=CGPoint(x:251,y:90)
-                    path.addArc(center:point,radius:CGFloat(20+i*10) + CGFloat(i+1)*2.1*signal,startAngle:.degrees(-100),endAngle:.degrees(-30),clockwise:false)
+                    path.addArc(center:point,radius:CGFloat(20+i*10),startAngle:.degrees(-100),endAngle:.degrees(-30),clockwise:false)
                     ctx.stroke(path,with:.color(Color(0x4B60DA)),style:StrokeStyle(lineWidth:3.6,lineCap:.round))
                 }
                 for i in 0..<2 {
                     var path=Path()
-                    path.addArc(center:.init(x:78,y:124),radius:CGFloat(22+i*10) + CGFloat(i+1)*3*signal,startAngle:.degrees(150),endAngle:.degrees(210),clockwise:false)
+                    path.addArc(center:.init(x:78,y:124),radius:CGFloat(22+i*10),startAngle:.degrees(150),endAngle:.degrees(210),clockwise:false)
                     ctx.stroke(path,with:.color(Color(0x6075E8)),style:StrokeStyle(lineWidth:3,lineCap:.round))
                 }
             }
