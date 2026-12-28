@@ -10,3 +10,12 @@ __pycache__/
 .env
 .swiftpm/
 *.xcuserstate
+
+# 安卓安装包、构建输出和本机签名
+*.apk
+*.idsig
+*.jks
+*.p12
+*.keystore
+local.properties
+.gradle/
