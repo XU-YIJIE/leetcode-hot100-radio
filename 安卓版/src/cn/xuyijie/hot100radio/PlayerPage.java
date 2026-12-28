@@ -89,7 +89,7 @@ final class PlayerPage {
         v.put(questionBlock,new Space(a),1,shortScreen?9:19);v.rule(questionBlock);v.put(questionBlock,new Space(a),1,shortScreen?1:6);
         solutionHead=v.row();
         answerHead=section("解法");
-        expand=v.action("展开",0,SUB,0,9,radio::reveal);
+        expand=v.action("展开",0,SUB,0,9,this::toggleSolution);
         v.pad(expand,7,0,7,0);
         jump=v.action("直接听解法",R.drawable.play,BLUE,LIGHT,9,radio::answer);
         v.put(solutionHead,answerHead,WRAP,48);
@@ -225,12 +225,20 @@ final class PlayerPage {
         prompt.setText(q.prompt);example.setText(q.example);
         solution.setText(q.solution);cost.setText(q.cost);
     }
+    private void toggleSolution(){
+        radio.reveal();
+        // 手动展开时同时显示代码，从解法开头读起。自动讲解仍保留代码折叠状态。
+        if(state.revealed)code.setOpen(true,()->scroll.scrollTo(0,solutionTop()));
+    }
+    private int solutionTop(){
+        return Math.max(0,body.getTop()+solutionHead.getTop()-v.dp(10));
+    }
     private void scrollToSection(boolean showAnswer) {
         scroll.post(()->{
             if(code.isOpen())return;
             int desired=0;
             if(showAnswer && !compact) {
-                int header=body.getTop()+solutionHead.getTop()-v.dp(10);
+                int header=solutionTop();
                 int end=body.getBottom()-scroll.getHeight();
                 desired=Math.max(0,Math.min(header,end));
             }
@@ -262,10 +270,10 @@ final class PlayerPage {
         questionBlock.setVisibility(alone?View.GONE:View.VISIBLE);
         expand.setText(state.revealed?(alone?"看题干":"收起"):"展开");
         expand.setCompoundDrawables(null,null,v.icon(state.revealed?R.drawable.collapse:R.drawable.expand,SUB,14),null);
-        expand.setContentDescription(state.revealed?(alone?"看题干":"收起解法"):"展开解法");
+        expand.setContentDescription(state.revealed?(alone?"看题干":"收起解法"):"展开解法和 Python 代码");
         if(!thinking){
             hint.setTextColor(SUB);
-            hint.setText(answer?"解法已收起，展开可查看讲稿。":state.gap==0?"读完题干和例子后，自动讲解。":
+            hint.setText(answer?"解法已收起，展开可查看讲解和代码。":state.gap==0?"读完题干和例子后，自动讲解。":
                 "题干播完后，留 "+state.gap+" 秒思考，再自动讲解。");
         }
         hint.setVisibility(!state.revealed || thinking?View.VISIBLE:View.GONE);

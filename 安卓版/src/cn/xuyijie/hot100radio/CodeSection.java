@@ -25,7 +25,7 @@ final class CodeSection {
     final LinearLayout view;
     final TextView toggle,copy,source;
     private Catalog.Question question;
-    private boolean align;
+    private Runnable afterLayout;
     private final Runnable resetCopy;
 
     CodeSection(Views v,Runnable showTop){
@@ -36,7 +36,7 @@ final class CodeSection {
         panel.setBackground(v.shape(PAPER,12));
         v.fill(view,panel);
         LinearLayout row=v.row();
-        toggle=v.action("Python 3 代码",R.drawable.code,BLUE,0,12,()->setOpen(!isOpen()));
+        toggle=v.action("Python 3 代码",R.drawable.code,BLUE,0,12,()->setOpen(!isOpen(),showTop));
         toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         toggle.setCompoundDrawablePadding(v.dp(8));
         v.compact(toggle,11,15);
@@ -58,19 +58,23 @@ final class CodeSection {
         v.fill(panel,source);
         // 等源码占据实际高度后再定位，避免滚动范围被旧布局截断。
         source.addOnLayoutChangeListener((x,l,t,r,b,ol,ot,or,ob)->{
-            if(align && b>t){align=false;showTop.run();}
+            if(afterLayout!=null && b>t){
+                Runnable position=afterLayout;
+                afterLayout=null;
+                position.run();
+            }
         });
     }
 
     void bind(Catalog.Question q,boolean revealed){
         question=q;
-        setOpen(false);
+        setOpen(false,null);
         view.setVisibility(revealed?View.VISIBLE:View.GONE);
     }
 
     boolean isOpen(){return source.getVisibility()==View.VISIBLE;}
 
-    private void setOpen(boolean open){
+    void setOpen(boolean open,Runnable position){
         copy.removeCallbacks(resetCopy);
         resetCopy.run();
         copy.setVisibility(open?View.VISIBLE:View.GONE);
@@ -78,7 +82,7 @@ final class CodeSection {
         toggle.setCompoundDrawables(v.icon(R.drawable.code,BLUE,19),null,
             v.icon(open?R.drawable.collapse:R.drawable.expand,BLUE,16),null);
         source.setText(open?highlight(question.python):"");
-        align=open;
+        afterLayout=open?position:null;
         source.setVisibility(open?View.VISIBLE:View.GONE);
     }
 

@@ -167,16 +167,20 @@ public final class RadioChecks extends Instrumentation {
                 a.player.favorite.callOnClick();
                 check(s.favorites.contains(42),"收藏");
                 a.player.expand.callOnClick();
-                check(s.revealed && !r.playing,"只展开解法");
+                check(s.revealed && a.player.code.isOpen() && !r.playing,"一次展开解法和代码");
             });
             shot("answer");
             ui(()->{
                 CodeSection code=a.player.code;
-                check(code.view.getVisibility()==View.VISIBLE && code.view.getHeight()>0 && !code.isOpen(),"解法默认收起代码");
-                code.toggle.callOnClick();
+                check(code.view.getVisibility()==View.VISIBLE && code.view.getHeight()>0 && code.isOpen(),"展开后代码可读");
+                int top=a.player.body.getTop()+a.player.solutionHead.getTop()-a.player.scroll.getScrollY();
+                check(top>=0 && top<=a.v.dp(12),"从解法开头阅读 "+top);
                 check(!r.playing && code.isOpen() && code.copy.getVisibility()==View.VISIBLE,"展开不启动播放");
                 check(code.source.getText().toString().contains("def trap(self, height)"),"接雨水代码");
                 check(code.clip().getItemAt(0).getText().equals(s.q().python),"复制原始源码");
+                code.toggle.callOnClick();
+                check(s.revealed && !code.isOpen(),"可独立收起代码");
+                code.toggle.callOnClick();
             });
             shot("code");
             ui(()->{
@@ -186,6 +190,10 @@ public final class RadioChecks extends Instrumentation {
                 check(!code.isOpen(),"收起代码");
                 code.toggle.callOnClick();
                 check(code.isOpen(),"再次展开");
+                a.player.expand.callOnClick();
+                check(!s.revealed && !code.isOpen() && code.view.getVisibility()==View.GONE,"收起解法和代码");
+                a.player.expand.callOnClick();
+                check(s.revealed && code.isOpen() && !r.playing,"再次展开仍显示两项");
                 setQuestion(34);
                 check(!code.isOpen() && code.view.getVisibility()==View.GONE && code.source.length()==0,"切题隐藏代码");
                 a.closeLibrary();
@@ -238,9 +246,12 @@ public final class RadioChecks extends Instrumentation {
                 s.completed.clear();
                 r.update();
             });
-            ui(()->{a.closeLibrary();r.reveal();});
+            ui(()->{a.closeLibrary();a.player.expand.callOnClick();});
             shot("newanswer");
-            ui(()->a.player.code.toggle.callOnClick());
+            ui(()->{
+                check(a.player.code.isOpen(),"前一百题一并展开代码");
+                a.player.scroll.scrollTo(0,a.player.body.getTop()+a.player.cost.getBottom());
+            });
             shot("newcode");
             ui(()->{
                 check(a.player.code.source.getText().toString().contains("def reverse(self, x)"),"新增题代码");
@@ -384,6 +395,10 @@ public final class RadioChecks extends Instrumentation {
         waitMs(remained+750);
         ui(()->{
             check(s.stage==ANSWER && s.revealed && r.playing && s.position>s.q().boundary,"后台自动讲解");
+            check(!a.player.code.isOpen(),"自动讲解不主动展开代码");
+            a.player.expand.callOnClick();
+            a.player.expand.callOnClick();
+            check(s.revealed && a.player.code.isOpen() && r.playing,"手动展开不打断播放");
             r.seek(s.q().length-650);
         });
         waitMs(1110);
