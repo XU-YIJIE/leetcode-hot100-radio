@@ -13,6 +13,7 @@ struct Question: Identifiable, Decodable {
     let id: Int
     let title, topic, level, prompt, example, solution, cost: String
     let clips: [AudioClip]
+    let originalSeconds: [Double]
     var promptTime: Double { clips[0].seconds }
     var length: Double { promptTime + clips[1].seconds }
     var link: URL? {
@@ -24,6 +25,7 @@ struct Question: Identifiable, Decodable {
         guard list.count == 100, Set(list.map(\.id)).count == 100,
               list.allSatisfy({ item in
                   item.link != nil && item.clips.count == 2 &&
+                  item.originalSeconds.count == 2 && item.originalSeconds.allSatisfy { $0 > 0 } &&
                   item.clips[0].marks.count == 3 && item.clips[1].marks.count == 2 &&
                   item.clips.allSatisfy { $0.seconds > 0 && !$0.wave.isEmpty }
               }) else { throw CocoaError(.fileReadCorruptFile) }
@@ -52,8 +54,28 @@ struct ListeningRecord: Codable {
     var past: [Int] = []
     var future: [Int] = []
     var playhead: Double = 0
+    var clipSeconds: [Double]?
     var savedStage: Stage = .prompt
     var remaining: Double = 0
+
+    // 老版只记整题秒数。更换录音时按题干和解法各自的进度换算，避免跨段。
+    func position(in question: Question) -> Double {
+        let old = clipSeconds ?? question.originalSeconds
+        switch savedStage {
+        case .thinking: return question.promptTime
+        case .finished: return question.length
+        case .prompt, .answer:
+            let index = savedStage == .prompt ? 0 : 1
+            let start = index == 0 ? 0 : question.promptTime
+            let length = question.clips[index].seconds
+            guard old.count == 2, old.allSatisfy({ $0 > 0 }) else { return start }
+            if old == question.clips.map(\.seconds) {
+                return min(max(start, playhead), start + length)
+            }
+            let offset = playhead - (index == 0 ? 0 : old[0])
+            return start + min(1, max(0, offset / old[index])) * length
+        }
+    }
 
     mutating func resetBag(_ ids: [Int]) {
         pending = ids.filter { $0 != current }.shuffled()
@@ -148,7 +170,7 @@ enum Stage: String, Codable {
         self.record = record
         super.init()
         self.stage = record.savedStage
-        self.position = min(max(0, record.playhead), item.length)
+        self.position = record.position(in: item)
         self.remaining = record.remaining
         self.revealed = stage == .answer || stage == .finished
     }
@@ -156,6 +178,7 @@ enum Stage: String, Codable {
         guard let store else { return }
         var snap = record
         snap.playhead = position
+        snap.clipSeconds = item.clips.map(\.seconds)
         snap.savedStage = stage
         snap.remaining = remaining
         if let bytes = try? JSONEncoder().encode(snap) { store.set(bytes, forKey: saveKey) }

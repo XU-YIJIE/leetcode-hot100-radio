@@ -141,6 +141,30 @@ extension RadioApp {
             copy.close()
             let restored=Station(questions:model.questions,directory:model.directory,defaults:saved,muted:true)
             check(restored.item.id==94 && restored.isFavorite && restored.record.pauseSeconds==30 && restored.position==15.5 && restored.rate==1.5,"进度与偏好恢复")
+            let legacyStore = TestRecords()
+            var legacy = ListeningRecord()
+            legacy.current = 94
+            legacy.favorites = [94]
+            legacy.completed = [42]
+            legacy.rate = 1.25
+            let q = restored.item
+            let old = q.originalSeconds
+            for (phase, before, after) in [(Stage.prompt, old[0]/2, q.promptTime/2),
+                                          (.thinking, old[0], q.promptTime),
+                                          (.answer, old[0]+old[1]/2, q.promptTime+q.clips[1].seconds/2),
+                                          (.finished, old[0]+old[1], q.length)] {
+                legacy.playhead = before
+                legacy.savedStage = phase
+                legacy.remaining = phase == .thinking ? 2.5 : 0
+                legacyStore.set(try! JSONEncoder().encode(legacy), forKey:"热题电台.播放记录.一")
+                let updated = Station(questions:model.questions,directory:model.directory,defaults:legacyStore,muted:true)
+                check(updated.stage == phase && abs(updated.position-after)<0.001 && updated.remaining == legacy.remaining, "换录音后保留原段落进度")
+                check(updated.item.id == 94 && updated.isFavorite && updated.record.completed.contains(42) && updated.rate == 1.25, "继承旧版收藏和偏好")
+                updated.close()
+                let reopened = Station(questions:model.questions,directory:model.directory,defaults:legacyStore,muted:true)
+                check(reopened.position == updated.position, "再次启动不重复换算")
+            }
+            print("换录音后，旧版四种播放状态、收藏和偏好恢复通过")
             let absent = Station(questions:model.questions,directory:directory,defaults:nil,muted:true)
             absent.playPause()
             check(absent.alert != nil && !absent.isPlaying, "损坏资源提示")
