@@ -25,12 +25,15 @@ public final class MainActivity extends Activity {
     Library library;
     PlayerPage player;
     private boolean wide, browsing;
-    private int lastWidth,lastHeight,restoreCode=-1;
+    private int lastWidth,lastHeight,restoreCode=-1,restoreSolution=-1;
     private final ServiceConnection connection=new ServiceConnection(){
         @Override public void onServiceConnected(ComponentName name,IBinder binder){
             radio=((RadioService.LocalBinder)binder).radio();
             state=radio.state;
             if(state==null){problem();return;}
+            // 播放前转屏会重建绑定服务。只恢复原题的阅读状态，不改变播放位置。
+            if(!radio.playing && state.current==restoreSolution)state.revealed=true;
+            restoreSolution=-1;
             observer=MainActivity.this::render;
             radio.listener=observer;
             layoutIfNeeded();
@@ -75,6 +78,7 @@ public final class MainActivity extends Activity {
         if(saved!=null){
             browsing=saved.getBoolean("library");
             restoreCode=saved.getInt("codeQuestion",-1);
+            restoreSolution=saved.getInt("solutionQuestion",restoreCode);
         }
         if(Build.VERSION.SDK_INT>=33)registerBack();
         bound=bindService(new Intent(this,RadioService.class),connection,BIND_AUTO_CREATE);
@@ -94,7 +98,10 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("library",browsing);
-        if(player!=null && player.code.isOpen())out.putInt("codeQuestion",player.state.current);
+        if(player!=null && player.state.revealed){
+            out.putInt("solutionQuestion",player.state.current);
+            if(player.code.isOpen())out.putInt("codeQuestion",player.state.current);
+        }
     }
     private void layoutIfNeeded(){
         if(state==null || content.getWidth()==0 || content.getHeight()==0)return;
@@ -126,7 +133,7 @@ public final class MainActivity extends Activity {
             player.page.setVisibility(browsing?View.GONE:View.VISIBLE);
         }
         render(true);
-        if(restoreCode==state.current && state.revealed)player.code.toggle.callOnClick();
+        if(restoreCode==state.current && state.revealed)player.showSolutionCode();
         restoreCode=-1;
         library.locate();
     }

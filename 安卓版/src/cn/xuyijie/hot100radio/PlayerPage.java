@@ -228,7 +228,10 @@ final class PlayerPage {
     private void toggleSolution(){
         radio.reveal();
         // 手动展开时同时显示代码，从解法开头读起。自动讲解仍保留代码折叠状态。
-        if(state.revealed)code.setOpen(true,()->scroll.scrollTo(0,solutionTop()));
+        if(state.revealed)showSolutionCode();
+    }
+    void showSolutionCode(){
+        code.setOpen(true,()->scroll.scrollTo(0,solutionTop()));
     }
     private int solutionTop(){
         return Math.max(0,body.getTop()+solutionHead.getTop()-v.dp(10));
